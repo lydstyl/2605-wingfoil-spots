@@ -7,6 +7,7 @@ import { msToKnots, msToKmh, evaluateConditions, evaluateWindSafety, modelLabel,
 import { weatherCodeToEmoji } from "@/lib/open-meteo";
 import type { SpotWindForecast } from "@/lib/open-meteo";
 import type { PioupiouRealtimeWind } from "@/lib/pioupiou";
+import type { TideData } from "@/lib/tides";
 import { useState } from "react";
 
 interface SpotCardProps {
@@ -18,9 +19,10 @@ interface SpotCardProps {
   coastHeading: number | null;
   wind: SpotWindForecast;
   realtimeWind?: PioupiouRealtimeWind | null;
+  tideData?: TideData | null;
 }
 
-export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind, realtimeWind }: SpotCardProps) {
+export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind, realtimeWind, tideData }: SpotCardProps) {
   const [showWindy, setShowWindy] = useState(false);
   const { current, hourly, daily } = wind;
   const windKts = msToKnots(current.windSpeed10m);
@@ -167,6 +169,38 @@ export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind
           ))}
         </div>
       </div>
+
+      {/* Marées (spots côtiers uniquement) */}
+      {tideData && tideData.events.length > 0 && (
+        <div className="px-4 py-2 border-t border-border/20">
+          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">🌊 Marées du jour</p>
+          <div className="flex gap-3 text-xs">
+            {tideData.events.map((ev, i) => (
+              <div key={i} className="flex-1 text-center">
+                <div className={`font-semibold ${ev.type === "High" ? "text-blue-300" : "text-amber-300"}`}>
+                  {ev.type === "High" ? "PM" : "BM"}
+                </div>
+                <div className="font-bold tabular-nums text-foreground">
+                  {ev.heightM.toFixed(1)}m
+                </div>
+                <div className="text-[10px] text-muted-foreground">
+                  {ev.time}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 mt-1 text-[10px] text-muted-foreground/70">
+            {tideData.direction === "rising" && <span>↗ Marée montante</span>}
+            {tideData.direction === "falling" && <span>↘ Marée descendante</span>}
+            {tideData.nextHigh && (
+              <span>· Prochaine PM : {tideData.nextHigh.time}</span>
+            )}
+            {tideData.springTide && (
+              <span className="ml-auto opacity-50">· {tideData.springTide}</span>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Windy toggle */}
       <CardContent className="p-0">

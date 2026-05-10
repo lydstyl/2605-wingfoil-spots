@@ -5,6 +5,7 @@ import { spots } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { fetchWindForecast, type SpotWindForecast } from "./open-meteo";
 import { fetchPioupiouRealtime, type PioupiouRealtimeWind } from "./pioupiou";
+import { fetchTideData, type TideData } from "./tides";
 
 export async function getAllSpots() {
   return db.select().from(spots).orderBy(spots.name);
@@ -58,6 +59,29 @@ export async function getRealtimeWindMap(): Promise<
   );
 
   const map = new Map<number, PioupiouRealtimeWind>();
+  for (const { spotId, data } of results) {
+    if (data) map.set(spotId, data);
+  }
+  return map;
+}
+
+/** Récupère les marées pour les spots côtiers */
+export async function getTideDataMap(): Promise<
+  Map<number, TideData>
+> {
+  const allSpots = await db.select().from(spots);
+  const coastal = allSpots.filter((s) => s.isCoastal === "true");
+
+  if (coastal.length === 0) return new Map();
+
+  const results = await Promise.all(
+    coastal.map(async (spot) => {
+      const data = await fetchTideData(spot.slug);
+      return { spotId: spot.id, data };
+    })
+  );
+
+  const map = new Map<number, TideData>();
   for (const { spotId, data } of results) {
     if (data) map.set(spotId, data);
   }
