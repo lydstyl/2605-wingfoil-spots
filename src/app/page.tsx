@@ -1,4 +1,5 @@
-import { getAllSpotsWind } from "@/lib/spots";
+import { getAllSpotsWind, getRealtimeWindMap } from "@/lib/spots";
+import type { PioupiouRealtimeWind } from "@/lib/pioupiou";
 import { SpotCard } from "@/components/spot-card";
 import { SpotSummaryTable } from "@/components/spot-summary";
 import { buildSpotSummary, type SpotSummary } from "@/lib/wind-utils";
@@ -10,9 +11,13 @@ export default async function HomePage() {
   let spotsWind;
   let error: string | null = null;
   let summaries: SpotSummary[] = [];
+  let realtimeWindMap: Map<number, PioupiouRealtimeWind> = new Map();
 
   try {
-    spotsWind = await getAllSpotsWind();
+    [spotsWind, realtimeWindMap] = await Promise.all([
+      getAllSpotsWind(),
+      getRealtimeWindMap(),
+    ]);
     summaries = spotsWind
       .map(({ spot, wind }) =>
         buildSpotSummary(
@@ -62,6 +67,7 @@ export default async function HomePage() {
               lon={spot.longitude}
               coastHeading={spot.coastHeading}
               wind={wind}
+              realtimeWind={realtimeWindMap.get(spot.id) ?? null}
             />
           ))}
         </div>

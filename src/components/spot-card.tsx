@@ -3,9 +3,10 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { WindCompass } from "./wind-compass";
-import { msToKnots, msToKmh, evaluateConditions, evaluateWindSafety, modelLabel } from "@/lib/wind-utils";
+import { msToKnots, msToKmh, evaluateConditions, evaluateWindSafety, modelLabel, windDegToCardinal } from "@/lib/wind-utils";
 import { weatherCodeToEmoji } from "@/lib/open-meteo";
 import type { SpotWindForecast } from "@/lib/open-meteo";
+import type { PioupiouRealtimeWind } from "@/lib/pioupiou";
 import { useState } from "react";
 
 interface SpotCardProps {
@@ -16,15 +17,23 @@ interface SpotCardProps {
   lon: number;
   coastHeading: number | null;
   wind: SpotWindForecast;
+  realtimeWind?: PioupiouRealtimeWind | null;
 }
 
-export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind }: SpotCardProps) {
+export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind, realtimeWind }: SpotCardProps) {
   const [showWindy, setShowWindy] = useState(false);
   const { current, hourly, daily } = wind;
   const windKts = msToKnots(current.windSpeed10m);
   const gustKts = msToKnots(current.windGusts10m);
   const cond = evaluateConditions(windKts, gustKts);
   const safety = evaluateWindSafety(current.windDirection10m, coastHeading);
+
+  // Vent temps réel (balise Windbird)
+  const realtimeKts = realtimeWind ? msToKnots(realtimeWind.speedAvg) : null;
+  const realtimeGustKts = realtimeWind ? msToKnots(realtimeWind.speedMax) : null;
+  const realtimeAge = realtimeWind
+    ? Math.round((Date.now() - new Date(realtimeWind.date).getTime()) / 60000)
+    : null;
 
   // Prochaines 6h
   const next6h = hourly.slice(0, 6);
@@ -38,6 +47,36 @@ export function SpotCard({ name, slug, description, lat, lon, coastHeading, wind
             <h2 className="text-lg font-bold text-foreground">{name}</h2>
             {description && (
               <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+            )}
+            {/* Vent temps réel (balise Windbird) */}
+            {realtimeWind && (
+              <a
+                href={realtimeWind.pageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 mt-1.5 px-2 py-1 rounded-md bg-red-500/10 border border-red-500/20 hover:bg-red-500/15 transition-colors group"
+                title={`Station ${realtimeWind.stationName} · màj il y a ${realtimeAge} min`}
+              >
+                <span className="relative flex h-2 w-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500" />
+                </span>
+                <span className="text-xs font-semibold text-red-400 group-hover:text-red-300">
+                  En direct
+                </span>
+                <span className="text-xs font-bold tabular-nums text-foreground">
+                  {realtimeKts} kts
+                </span>
+                <span className="text-[10px] text-muted-foreground">
+                  raf. {realtimeGustKts}
+                </span>
+                <span className="text-[10px] text-muted-foreground/60">
+                  {windDegToCardinal(realtimeWind.heading)}
+                </span>
+                <span className="text-[10px] text-muted-foreground/50">
+                  il y a {realtimeAge} min
+                </span>
+              </a>
             )}
             <p className="text-[10px] text-muted-foreground/60 mt-1">
               {lat.toFixed(3)}, {lon.toFixed(3)}

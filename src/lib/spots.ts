@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { spots } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { fetchWindForecast, type SpotWindForecast } from "./open-meteo";
+import { fetchPioupiouRealtime, type PioupiouRealtimeWind } from "./pioupiou";
 
 export async function getAllSpots() {
   return db.select().from(spots).orderBy(spots.name);
@@ -38,4 +39,27 @@ export async function getAllSpotsWind(): Promise<
   );
 
   return results;
+}
+
+/** Récupère le vent temps réel pour les spots ayant une balise Windbird */
+export async function getRealtimeWindMap(): Promise<
+  Map<number, PioupiouRealtimeWind>
+> {
+  const allSpots = await db.select().from(spots);
+  const withWindbird = allSpots.filter((s) => s.windbirdId != null);
+
+  if (withWindbird.length === 0) return new Map();
+
+  const results = await Promise.all(
+    withWindbird.map(async (spot) => {
+      const data = await fetchPioupiouRealtime(spot.windbirdId!);
+      return { spotId: spot.id, data };
+    })
+  );
+
+  const map = new Map<number, PioupiouRealtimeWind>();
+  for (const { spotId, data } of results) {
+    if (data) map.set(spotId, data);
+  }
+  return map;
 }
